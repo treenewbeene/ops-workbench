@@ -170,17 +170,25 @@ npm run build
 
 后端的接口说明在 <http://127.0.0.1:8000/api/docs>，可以在页面上直接试每个接口。
 
-## 把改动推到 Gitee
+## 把改动推到 Gitee 和 GitHub
 
-代码放在 Gitee 上：<https://gitee.com/User-GJH/ops-workbench>（私有仓库）。改了代码想存上去，在项目根目录执行：
+代码同时放在两个公开仓库里，内容是一样的：
+
+- Gitee：<https://gitee.com/User-GJH/ops-workbench>
+- GitHub：<https://github.com/treenewbeene/ops-workbench>
+
+本项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。
+
+改了代码想存上去，在项目根目录执行：
 
 ```bat
 git add -A
 git commit -m "写清楚这次改了什么"
-git push
+git push origin main
+git push github main
 ```
 
-`.gitignore` 已经排除了 `backend\data\`、依赖目录和打包结果，所以数据库、密钥不会被推上去。
+两个仓库都要推的话，两条 `git push` 分别执行（`origin` 是 Gitee，`github` 是 GitHub）。`.gitignore` 已经排除了 `backend\data\`、依赖目录和打包结果，所以数据库、密钥不会被推上去。
 
 ## 运行测试
 
@@ -234,12 +242,14 @@ cd backend
 
 需要 Python 3.11 以上、Node.js 22 以上（Node 装长期支持版即可）。还要装 Git。
 
-先把仓库克隆下来（私有仓库，会要求登录 Gitee）：
+先把仓库克隆下来（公开仓库，不用登录，Gitee 和 GitHub 任选一个）：
 
 ```bat
 git clone https://gitee.com/User-GJH/ops-workbench.git
 cd ops-workbench
 ```
+
+（GitHub 的地址是 `https://github.com/treenewbeene/ops-workbench.git`）
 
 再安装依赖、打包前端：
 
