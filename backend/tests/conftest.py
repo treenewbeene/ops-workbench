@@ -16,6 +16,8 @@ _TEST_DATA_DIR = tempfile.mkdtemp(prefix="ops-workbench-test-")
 os.environ["OPS_DATA_DIR"] = _TEST_DATA_DIR
 # 测试里由测试自己决定什么时候触发调度，不让后台循环插手
 os.environ["OPS_DISABLE_SCHEDULER"] = "1"
+# 网络监测的后台循环也一样，测试里自己调用 run_due / check_monitor
+os.environ["OPS_DISABLE_MONITOR"] = "1"
 
 
 def pytest_sessionfinish(session, exitstatus):

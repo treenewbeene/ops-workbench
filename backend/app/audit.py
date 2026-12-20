@@ -26,6 +26,11 @@ ACTION_LABELS = {
     "task.update": "修改定时任务",
     "task.delete": "删除定时任务",
     "task.run": "手动执行任务",
+    "monitor.create": "新增监测项",
+    "monitor.update": "修改监测项",
+    "monitor.delete": "删除监测项",
+    "monitor.check": "手动检测",
+    "host.log_view": "查看主机日志",
 }
 
 

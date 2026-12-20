@@ -20,6 +20,10 @@ class OutModel(BaseModel):
         "scheduled_for",
         "started_at",
         "finished_at",
+        "last_checked_at",
+        "last_ok_at",
+        "next_check_at",
+        "checked_at",
         check_fields=False,
     )
     def _as_utc(self, value: datetime | None) -> datetime | None:
@@ -154,6 +158,9 @@ class Overview(OutModel):
     task_count: int
     # 上次执行失败、出错、超时，或者有没确认的“未执行”的任务
     task_attention: list["TaskOut"]
+    monitor_count: int
+    # 状态是“不通”的监测项
+    monitors_down: list["MonitorOut"]
     hosts: list[HostOut]
     logs: list[LogOut]
 
@@ -268,6 +275,120 @@ class RunPage(BaseModel):
 class MissedAckRequest(BaseModel):
     # 不传或者传空，表示全部标记为已看
     run_ids: list[int] | None = None
+
+
+class MonitorCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    # 目前只支持 ping，以后加 tcp、http
+    kind: str = Field(default="ping", pattern="^ping$")
+    # IP 或域名
+    target: str = Field(min_length=1, max_length=255)
+    interval_seconds: int = Field(default=60, ge=10, le=86400)
+    timeout_seconds: int = Field(default=3, ge=1, le=30)
+    enabled: bool = True
+    notes: str = Field(default="", max_length=1000)
+
+
+class MonitorUpdate(BaseModel):
+    """修改监测项。没写的项保持原样。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    target: str | None = Field(default=None, min_length=1, max_length=255)
+    interval_seconds: int | None = Field(default=None, ge=10, le=86400)
+    timeout_seconds: int | None = Field(default=None, ge=1, le=30)
+    enabled: bool | None = None
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class MonitorOut(OutModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    kind: str
+    target: str
+    interval_seconds: int
+    timeout_seconds: int
+    enabled: bool
+    notes: str
+    # unknown（还没测过）、up（正常）、down（不通）
+    status: str
+    # 连续失败了几次
+    consecutive_failures: int
+    last_checked_at: datetime | None
+    # 最近一次正常是什么时候
+    last_ok_at: datetime | None
+    last_latency_ms: int | None
+    # 最近一次失败的原因
+    last_message: str
+    # 停用后为空
+    next_check_at: datetime | None
+    # 现在是不是正在检测
+    checking: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+
+class MonitorCheckOut(OutModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ok: bool
+    checked_at: datetime
+    latency_ms: int | None
+    message: str
+
+
+class MonitorHistory(BaseModel):
+    """一段时间的检测历史，给曲线和统计用。"""
+
+    hours: int
+    total: int
+    ok_count: int
+    fail_count: int
+    avg_latency_ms: float | None
+    max_latency_ms: int | None
+    # 按时间从早到晚排列，点太多时做过抽样（失败的点都会保留）
+    items: list[MonitorCheckOut]
+
+
+class HostLogEntry(BaseModel):
+    name: str
+    path: str
+    is_dir: bool
+
+
+class HostLogBrowse(BaseModel):
+    host_id: int
+    path: str
+    # 上一级目录，已经是根目录时为空
+    parent: str | None
+    entries: list[HostLogEntry]
+    # 目录里一共有多少项（超过 500 项时 entries 只给前 500 个，truncated 为 true）
+    total: int
+    truncated: bool
+
+
+class LogTail(BaseModel):
+    """读到的日志内容。lines 按时间从早到晚排。"""
+
+    lines: list[str]
+    # 读取范围内一共有多少行
+    total_lines: int
+    # 关键字命中的行数（没填关键字时等于 total_lines）
+    matched: int
+    file_size: int
+    # 文件比较大，只读取了末尾 512KB
+    file_truncated: bool
+    keyword: str
+
+
+class HostLogTail(LogTail):
+    path: str
+
+
+class AppLogTail(LogTail):
+    pass
 
 
 Overview.model_rebuild()

@@ -16,11 +16,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.types import Scope
 
-from . import database, scheduler
+from . import database, netmon, scheduler
+from .applog import remove_file_logging, setup_file_logging
 from .bootstrap import DEFAULT_PASSWORD, DEFAULT_USERNAME, ensure_default_admin
 from .config import get_settings
 from .deps import origin_is_allowed
-from .routers import auth, hosts, logs, system, tasks, terminals
+from .routers import auth, hosts, logfiles, logs, monitors, system, tasks, terminals
 from .security import LoginThrottle, load_or_create_master_key
 
 logger = logging.getLogger("ops_workbench")
@@ -49,6 +50,9 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     database.init_db()
+    # 工作台自己的运行日志：同时写到 data/logs/app.log，在「日志管理」里能看
+    app.state.applog_handler = setup_file_logging()
+    logger.info("运维工作台启动")
     app.state.master_key = load_or_create_master_key(settings.secret_key_file)
     with Session(database.engine) as db:
         if ensure_default_admin(db):
@@ -59,15 +63,20 @@ async def lifespan(app: FastAPI):
             )
     # 定时任务的后台调度。测试或排错时用 OPS_DISABLE_SCHEDULER 关掉
     app.state.scheduler_task = await scheduler.start(app) if settings.scheduler_enabled else None
+    # 网络监测的后台循环。测试或排错时用 OPS_DISABLE_MONITOR 关掉
+    app.state.monitor_task = await netmon.start(app) if settings.monitor_enabled else None
     yield
+    await netmon.stop(app.state.monitor_task)
     await scheduler.stop(app.state.scheduler_task)
+    logger.info("运维工作台已停止")
+    remove_file_logging(app.state.applog_handler)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="运维工作台",
-        version="0.2.0",
+        version="0.4.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
@@ -97,6 +106,8 @@ def create_app() -> FastAPI:
     app.include_router(hosts.router)
     app.include_router(hosts.groups_router)
     app.include_router(tasks.router)
+    app.include_router(monitors.router)
+    app.include_router(logfiles.router)
     app.include_router(terminals.router)
     app.include_router(logs.router)
     app.include_router(system.router)

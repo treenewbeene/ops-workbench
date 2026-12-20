@@ -145,7 +145,7 @@ onMounted(async () => {
     fontSize: 13,
     fontFamily: 'Consolas, "Courier New", "Microsoft YaHei", monospace',
     scrollback: 10000,
-    theme: { background: '#1e1e1e' },
+    theme: { background: '#141512' },
   })
   fit = new FitAddon()
   term.loadAddon(fit)
@@ -207,8 +207,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  background: #1e1e1e;
-  color: #e5e5e5;
+  background: var(--tm-terminal-bg);
+  color: #e9e9e3;
 }
 
 .terminal__bar {
@@ -218,11 +218,11 @@ onBeforeUnmount(() => {
   gap: 10px;
   height: 48px;
   padding: 0 10px;
-  background: #272727;
-  border-bottom: 1px solid #333;
+  background: #1b1c1a;
+  border-bottom: 1px solid #2c2d29;
 }
 .terminal__back {
-  color: #c8d3e0;
+  color: #c9c9c2;
 }
 .terminal__title {
   display: flex;
@@ -235,14 +235,15 @@ onBeforeUnmount(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 600;
+  color: #fff;
+  font-weight: 700;
 }
 .terminal__address {
-  color: #9da5b4;
+  color: #9a9a93;
   font-size: 12px;
 }
 .terminal__action {
-  color: #c8d3e0;
+  color: #c9c9c2;
 }
 
 .terminal__screen {
@@ -267,7 +268,7 @@ onBeforeUnmount(() => {
   gap: 16px;
   padding: 24px;
   text-align: center;
-  background: rgba(30, 30, 30, 0.88);
+  background: rgba(20, 21, 18, 0.92);
 }
 .terminal__notice {
   max-width: 520px;

@@ -1,8 +1,64 @@
+/* ==========================================================================
+   全局主题：参考 Termix 的视觉语言
+   中性灰底 + 近黑文字（高对比）+ 橙色强调色 + 等宽字体 + 细线边框
+   ========================================================================== */
 :root {
-  --sidebar-bg: #1f2d3d;
-  --sidebar-text: #c8d3e0;
-  --page-bg: #f5f7fa;
-  --muted: #909399;
+  --sidebar-bg: #1b1c1a;
+  --sidebar-text: #c9c9c2;
+  --page-bg: #f6f6f4;
+  --muted: #5f5f58;
+
+  --tm-bg: #f6f6f4;
+  --tm-card: #ffffff;
+  --tm-border: #e2e2dd;
+  --tm-border-strong: #c9c9c2;
+  --tm-fg: #161713;
+  --tm-fg-soft: #33342f;
+  --tm-muted: #5c5c55;
+  --tm-faint: #8f8f87;
+  --tm-accent: #f59145;
+  --tm-accent-ink: #b8560f;
+  --tm-accent-soft: #fdf0e5;
+  --tm-ok: #237a3c;
+  --tm-warn: #a45300;
+  --tm-danger: #cf2f2f;
+  --tm-warn-bg: #fdf6ea;
+  --tm-warn-border: #efd2a1;
+  --tm-terminal-bg: #141512;
+  --tm-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'Courier New', 'Microsoft YaHei', monospace;
+
+  /* Element Plus 主题变量：主色改成 Termix 的近黑色，强调和链接用橙色 */
+  --el-color-primary: #1c1d1a;
+  --el-color-primary-light-3: #40413c;
+  --el-color-primary-light-5: #62635d;
+  --el-color-primary-light-7: #a3a49d;
+  --el-color-primary-light-8: #c6c7c1;
+  --el-color-primary-light-9: #f0f0ec;
+  --el-color-primary-dark-2: #000000;
+  --el-color-success: #237a3c;
+  --el-color-warning: #b25e00;
+  --el-color-danger: #cf2f2f;
+  --el-color-error: #cf2f2f;
+  --el-color-info: #52524c;
+  --el-color-info-light-9: #f1f1ee;
+  --el-text-color-primary: #161713;
+  --el-text-color-regular: #33342f;
+  --el-text-color-secondary: #5c5c55;
+  --el-text-color-placeholder: #8a8a83;
+  --el-border-color: #d9d9d3;
+  --el-border-color-hover: #9a9a92;
+  --el-border-color-light: #e4e4df;
+  --el-border-color-lighter: #ecece8;
+  --el-border-color-extra-light: #f3f3ef;
+  --el-fill-color: #f0f0ec;
+  --el-fill-color-light: #f6f6f3;
+  --el-fill-color-lighter: #fafaf8;
+  --el-fill-color-blank: #ffffff;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f6f6f4;
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-font-family: var(--tm-mono);
 }
 
 * {
@@ -17,10 +73,18 @@ body,
 }
 
 body {
-  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
-  background: var(--page-bg);
-  color: #303133;
+  font-family: var(--tm-mono);
+  background: var(--tm-bg);
+  color: var(--tm-fg);
   -webkit-font-smoothing: antialiased;
+}
+
+/* 表单控件默认不继承字体，统一成页面字体，风格才一致 */
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 /* 每个页面的外框：窄屏留边小一点 */
@@ -47,11 +111,171 @@ body {
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--tm-muted);
 }
 
 .btn-icon {
   margin-right: 4px;
+}
+
+/* ==========================================================================
+   Element Plus 组件统一外观
+   ========================================================================== */
+
+/* 按钮：统一加粗，主按钮近黑底白字，文字链接用橙色 */
+.el-button {
+  font-weight: 600;
+}
+.el-button.is-link.el-button--primary {
+  color: var(--tm-accent-ink);
+}
+.el-button.is-link.el-button--primary:hover {
+  color: #91420a;
+}
+
+/* 卡片：细线边框 + 统一圆角 */
+.el-card {
+  border-color: var(--tm-border);
+  border-radius: 12px;
+}
+.el-card.is-always-shadow {
+  box-shadow: 0 12px 32px rgba(22, 23, 19, 0.07);
+}
+.el-card__header {
+  color: var(--tm-fg);
+  font-weight: 700;
+}
+
+/* 表格：表头加粗、文字对比更清楚、悬停浅灰 */
+.el-table {
+  --el-table-border-color: #efefea;
+  --el-table-header-bg-color: #fafaf8;
+  --el-table-header-text-color: #33342f;
+  --el-table-text-color: #1c1d1a;
+  --el-table-row-hover-bg-color: #f7f7f4;
+}
+.el-table th.el-table__cell {
+  font-weight: 700;
+}
+
+/* 标签页：选中项加粗、底部橙色指示条 */
+.el-tabs__item {
+  color: var(--tm-muted);
+  font-weight: 600;
+}
+.el-tabs__item:hover {
+  color: var(--tm-accent-ink);
+}
+.el-tabs__item.is-active {
+  color: var(--tm-fg);
+  font-weight: 700;
+}
+.el-tabs__active-bar {
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--tm-accent);
+}
+.el-tabs__nav-wrap::after {
+  height: 1px;
+  background-color: var(--tm-border);
+}
+
+/* 表单标签加粗一点 */
+.el-form-item__label {
+  color: var(--tm-fg-soft);
+  font-weight: 600;
+}
+
+/* 抽屉、对话框的标题加粗 */
+.el-drawer__header {
+  margin-bottom: 16px;
+  color: var(--tm-fg);
+}
+.el-drawer__title,
+.el-dialog__title,
+.el-message-box__title {
+  color: var(--tm-fg);
+  font-weight: 700;
+}
+
+/* 状态标签：字重加粗更醒目 */
+.el-tag {
+  font-weight: 600;
+}
+
+/* 开关打开时用橙色 */
+.el-switch {
+  --el-switch-on-color: var(--tm-accent);
+}
+
+/* 复选框选中用橙色 */
+.el-checkbox {
+  --el-checkbox-checked-text-color: var(--tm-fg);
+  --el-checkbox-checked-input-border-color: var(--tm-accent);
+  --el-checkbox-checked-bg-color: var(--tm-accent);
+  --el-checkbox-input-border-color-hover: var(--tm-accent);
+  font-weight: 500;
+}
+
+/* 提示条标题加粗 */
+.el-alert__title {
+  font-weight: 700;
+}
+
+/* 下拉菜单项 */
+.el-dropdown-menu__item {
+  font-weight: 500;
+}
+
+/* 空状态说明颜色 */
+.el-empty__description p {
+  color: var(--tm-muted);
+}
+
+/* 分页当前页用近黑色（跟随主色） */
+.el-pagination.is-background .el-pager li.is-active {
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   日志显示区：深色等宽字体，关键字高亮
+   ========================================================================== */
+.log-view {
+  padding: 10px 12px;
+  max-height: 60vh;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--tm-terminal-bg);
+  color: #e9e9e3;
+  font-family: var(--tm-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.log-line {
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.log-line--warning {
+  color: #f3c97a;
+}
+.log-line--error {
+  color: #ff9b9b;
+}
+.log-hit {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--tm-accent);
+  color: #1a1400;
+}
+.log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 10px;
+  color: var(--tm-muted);
+  font-size: 12px;
 }
 
 ::-webkit-scrollbar {
@@ -59,6 +283,9 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #c0c4cc;
+  background: #c4c4bd;
   border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9f9f97;
 }

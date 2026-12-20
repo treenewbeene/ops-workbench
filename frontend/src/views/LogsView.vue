@@ -31,6 +31,11 @@ const ACTION_OPTIONS = [
   { value: 'task.update', label: '修改定时任务' },
   { value: 'task.delete', label: '删除定时任务' },
   { value: 'task.run', label: '手动执行任务' },
+  { value: 'monitor.create', label: '新增监测项' },
+  { value: 'monitor.update', label: '修改监测项' },
+  { value: 'monitor.delete', label: '删除监测项' },
+  { value: 'monitor.check', label: '手动检测' },
+  { value: 'host.log_view', label: '查看主机日志' },
 ]
 
 async function load() {

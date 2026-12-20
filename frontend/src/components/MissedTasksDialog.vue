@@ -114,7 +114,7 @@ defineExpose({ check })
 <style scoped>
 .missed__intro {
   margin: 0 0 14px;
-  color: var(--el-text-color-regular);
+  color: var(--tm-fg-soft);
   line-height: 1.7;
 }
 .missed-item {
@@ -134,7 +134,7 @@ defineExpose({ check })
 }
 .missed-item__name {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .missed-item__reason {
   font-size: 12px;

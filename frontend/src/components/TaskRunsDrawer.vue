@@ -225,8 +225,8 @@ defineExpose({ load })
   max-height: 360px;
   overflow: auto;
   border-radius: 4px;
-  background: #1f2d3d;
-  color: #e6e8eb;
+  background: var(--tm-terminal-bg);
+  color: #e9e9e3;
   font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
   font-size: 12px;
   line-height: 1.6;
@@ -239,7 +239,7 @@ defineExpose({ load })
 .run-card {
   padding: 10px 12px;
   margin-bottom: 10px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--tm-border);
   border-radius: 6px;
   cursor: pointer;
 }

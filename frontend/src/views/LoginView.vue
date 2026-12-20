@@ -8,26 +8,45 @@ import { useUserStore } from '../stores/user'
 const route = useRoute()
 const router = useRouter()
 const store = useUserStore()
+
 const formRef = ref()
 const loading = ref(false)
 const form = reactive({ username: '', password: '' })
+
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
+// 只放行站内路径，防止 redirect 被用来跳到别的网站
+function safeRedirect(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return '/'
+  return raw
+}
+
+// 同步的标志：回车可能同时触发表单提交和按键事件，靠它在第一次调用时立刻拦住第二次
+let inFlight = false
+
 async function submit() {
-  if (!(await formRef.value.validate().catch(() => false))) return
-  loading.value = true
+  if (inFlight) return
+  inFlight = true
   try {
-    await store.login(form)
-    // 登录成功后回到原来想去的页面；需要改初始密码的会被路由送去改密码页
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    router.replace(redirect)
-  } catch (error) {
-    ElMessage.error(errorMessage(error))
+    const valid = await formRef.value?.validate().catch(() => false)
+    if (!valid) return
+
+    loading.value = true
+    try {
+      await store.login({ ...form }) // 传副本
+      form.password = '' // 清掉明文
+      await router.replace(safeRedirect(route.query.redirect))
+    } catch (error) {
+      // 接口拦截器只负责登录过期跳转，不弹提示，所以错误在这里提示
+      ElMessage.error(errorMessage(error))
+    } finally {
+      loading.value = false
+    }
   } finally {
-    loading.value = false
+    inFlight = false
   }
 }
 </script>
@@ -56,7 +75,7 @@ async function submit() {
             @keyup.enter="submit"
           />
         </el-form-item>
-        <el-button type="primary" class="login__submit" native-type="submit" :loading="loading">
+        <el-button type="primary" class="login__submit" :loading="loading" @click="submit">
           登录
         </el-button>
       </el-form>
@@ -71,28 +90,51 @@ async function submit() {
   justify-content: center;
   min-height: 100vh;
   padding: 16px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(245, 145, 69, 0.09), transparent 55%),
+    var(--tm-bg);
 }
 .login__card {
   width: 380px;
   max-width: 100%;
+  border: 1px solid var(--tm-border);
+  border-radius: 16px;
+}
+.login__card :deep(.el-card__body) {
+  padding: 28px 26px 26px;
 }
 .login__brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 20px;
-  font-weight: 600;
+  color: var(--tm-fg);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.login__brand .el-icon {
+  color: var(--tm-accent);
 }
 .login__hint {
-  margin: 14px 0 20px;
+  margin: 14px 0 22px;
   padding: 10px 12px;
-  border-radius: 6px;
-  background: #f4f4f5;
-  color: #606266;
-  font-size: 13px;
-  line-height: 1.6;
+  border: 1px solid var(--tm-border);
+  border-left: 3px solid var(--tm-accent);
+  border-radius: 8px;
+  background: #fafaf8;
+  color: var(--tm-fg-soft);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.login__hint b {
+  color: var(--tm-fg);
+  font-weight: 700;
 }
 .login__submit {
   width: 100%;
+  height: 42px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 </style>

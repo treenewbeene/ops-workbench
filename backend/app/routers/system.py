@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from .. import scheduler
 from ..deps import active_user, get_db
-from ..models import Host, HostGroup, OperationLog, ScheduledTask, TaskRun, User
+from ..models import Host, HostGroup, NetMonitor, OperationLog, ScheduledTask, TaskRun, User
 from ..schemas import HostOut, LogOut, Message, Overview
+from .monitors import monitor_out
 from .tasks import task_out
 
 router = APIRouter(prefix="/api", tags=["系统"])
@@ -46,11 +47,20 @@ def overview(
         .limit(5)
     ).all()
     missed = scheduler.missed_count(db)
+    monitor_count = db.scalar(select(func.count()).select_from(NetMonitor)) or 0
+    monitors_down = db.scalars(
+        select(NetMonitor)
+        .where(NetMonitor.status == "down")
+        .order_by(NetMonitor.name, NetMonitor.id)
+        .limit(10)
+    ).all()
     return Overview(
         host_count=host_count,
         group_count=group_count,
         task_count=task_count,
         task_attention=[task_out(task, missed) for task in attention],
+        monitor_count=monitor_count,
+        monitors_down=[monitor_out(monitor) for monitor in monitors_down],
         hosts=[HostOut.model_validate(host) for host in hosts],
         logs=[LogOut.from_row(log) for log in logs],
     )

@@ -323,7 +323,7 @@ async function submit() {
   line-height: 1.8;
 }
 .form-drawer__preview-title {
-  font-weight: 500;
+  font-weight: 700;
 }
 .form-drawer__preview-list {
   margin: 0;

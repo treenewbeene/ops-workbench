@@ -200,6 +200,54 @@ class TaskRun(Base):
         return bool(self.output)
 
 
+class NetMonitor(Base):
+    """网络监测项：定期去 ping 一个地址，看它通不通、延迟多少。"""
+
+    __tablename__ = "net_monitors"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    # 监测类型。目前只有 ping，以后会加 tcp（端口）、http（网址）
+    kind: Mapped[str] = mapped_column(String(16), default="ping")
+    # 要监测的地址：IP 或域名
+    target: Mapped[str] = mapped_column(String(255))
+    # 每隔多少秒检测一次
+    interval_seconds: Mapped[int] = mapped_column(default=60)
+    # 一次检测最多等多少秒
+    timeout_seconds: Mapped[int] = mapped_column(default=3)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    # 当前状态：unknown（还没测过）、up（正常）、down（连续失败到次数了，不通）
+    status: Mapped[str] = mapped_column(String(16), default="unknown", index=True)
+    # 连续失败了几次。满 3 次才把状态改成 down，避免网络抖动误报
+    consecutive_failures: Mapped[int] = mapped_column(default=0)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_latency_ms: Mapped[int | None] = mapped_column(nullable=True)
+    last_message: Mapped[str] = mapped_column(String(255), default="")
+    # 停用后为空
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class NetCheck(Base):
+    """网络监测的一次检测结果。只保留最近 7 天。"""
+
+    __tablename__ = "net_checks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    monitor_id: Mapped[int] = mapped_column(
+        ForeignKey("net_monitors.id", ondelete="CASCADE"), index=True
+    )
+    checked_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    ok: Mapped[bool] = mapped_column(default=False)
+    # 通的时候才有延迟
+    latency_ms: Mapped[int | None] = mapped_column(nullable=True)
+    # 不通的原因
+    message: Mapped[str] = mapped_column(String(255), default="")
+
+
 class AppState(Base):
     """零碎的全局状态，一行一个键值。目前只用来记调度器的上次检测时间。"""
 

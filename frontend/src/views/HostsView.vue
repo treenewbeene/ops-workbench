@@ -210,7 +210,7 @@ onMounted(load)
   cursor: pointer;
 }
 .host-name {
-  font-weight: 500;
+  font-weight: 700;
 }
 .host-address {
   font-size: 12px;

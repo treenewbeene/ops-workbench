@@ -36,6 +36,8 @@ MAX_CATCH_UP_STEPS = 1000  # 把下次执行时间往后推时最多推多少轮
 
 # 需要用户留意的执行结果
 BAD_STATUSES = ("failed", "error", "timeout")
+# 写进运行日志时用的说法
+_FAILURE_TEXT = {"failed": "执行失败", "error": "执行出错", "timeout": "执行超时"}
 
 # 正在执行的任务 id
 _running: set[int] = set()
@@ -228,6 +230,7 @@ async def execute_task(
             run_id = run.id
             # 会话关闭以后还要用这些值去执行命令，所以先读出来
             target, command, timeout = task.target, task.command, task.timeout_seconds
+            task_name = task.name
             host = task.host
 
         started = time.monotonic()
@@ -266,6 +269,14 @@ async def execute_task(
                     )
                 _prune(db, task.id)
             db.commit()
+            # 失败的结果也写一份到工作台运行日志（成功的不写，免得每分钟跑的任务刷屏）
+            if result.status in BAD_STATUSES:
+                logger.warning(
+                    "定时任务「%s」%s：%s",
+                    task_name,
+                    _FAILURE_TEXT.get(result.status, "执行失败"),
+                    result.message or "没有更多说明",
+                )
             if run is None:
                 return None
             db.refresh(run)

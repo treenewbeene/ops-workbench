@@ -1,8 +1,9 @@
-"""模拟 SSH 服务器：用来在本机测试网页终端和定时任务。
+"""模拟 SSH 服务器：用来在本机测试网页终端、定时任务和日志管理。
 
 它不依赖任何外部服务器：连上来以后进入的是这台电脑自己的命令行
 （Windows 上是 PowerShell，Linux/macOS 上是 bash）。
 通过它执行单条命令（定时任务）时，用的是本机默认的命令行，Windows 上是 cmd。
+它还提供只读的 SFTP，可以浏览本机目录、读文件（日志管理用），但不能修改文件。
 
 手动启动（在 backend 目录下）：
 
@@ -52,18 +53,9 @@ def _echoable(data: bytes) -> bytes:
 
 
 class MockSSHServer(asyncssh.SSHServer):
-    def __init__(
-        self,
-        username: str,
-        password: str,
-        shell: list[str],
-        echo_input: bool,
-        public_key=None,
-    ) -> None:
+    def __init__(self, username: str, password: str, public_key=None) -> None:
         self._username = username
         self._password = password
-        self._shell = shell
-        self._echo_input = echo_input
         self._public_key = public_key
 
     def password_auth_supported(self) -> bool:
@@ -84,86 +76,126 @@ class MockSSHServer(asyncssh.SSHServer):
             key.export_public_key(), self._public_key.export_public_key()
         )
 
-    # 返回一个处理函数，asyncssh 会自己把它包装成会话
-    def session_requested(self):
-        return self._session
 
-    async def _session(self, stdin, stdout, stderr) -> None:
-        # 客户端带了一条命令（SSH 的 exec 请求，定时任务就是这样执行的）：执行这条命令并告诉它退出码。
-        # 没带命令，说明要的是一个交互式终端
-        command = stdout.channel.get_command()
-        if command is None:
-            return await self._run_shell(stdin, stdout, stderr)
-        await self._run_command(command, stdout)
+class ReadOnlySFTPServer(asyncssh.SFTPServer):
+    """只读的 SFTP：可以列目录、读文件（日志管理要用），但不能写、删、改名。
 
-    async def _run_command(self, command, stdout) -> None:
-        """用本机的命令行执行一条命令（Windows 上是 cmd）。"""
-        process = await asyncio.create_subprocess_shell(
-            command,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
+    模拟 SSH 服务只在本机测试和演示时用，所以不限制能读哪些目录。
+    """
+
+    def _deny(self, *args, **kwargs):
+        raise asyncssh.SFTPPermissionDenied("模拟 SSH 服务的文件访问是只读的，不能修改文件")
+
+    def open(self, path, pflags, attrs):
+        write_flags = (
+            asyncssh.FXF_WRITE
+            | asyncssh.FXF_APPEND
+            | asyncssh.FXF_CREAT
+            | asyncssh.FXF_TRUNC
+            | asyncssh.FXF_EXCL
         )
-        try:
-            # 把命令的输出送给 SSH 客户端。客户端中途断开了（比如执行超时）也没关系：
-            # 输出送不出去，等命令自己结束后再把进程收掉
-            while True:
-                data = await process.stdout.read(READ_CHUNK)
-                if not data:
-                    break
-                with contextlib.suppress(Exception):
-                    stdout.write(data)
-                    await stdout.drain()
-            await process.wait()
-            # 把退出码告诉客户端。这一步会顺带关闭通道，客户端才知道命令执行完了
+        if pflags & write_flags:
+            self._deny()
+        return super().open(path, pflags, attrs)
+
+    # v5 及以上版本的打开文件方式比较复杂，这里直接不允许
+    open56 = _deny
+    write = _deny
+    setstat = _deny
+    lsetstat = _deny
+    fsetstat = _deny
+    remove = _deny
+    mkdir = _deny
+    rmdir = _deny
+    rename = _deny
+    posix_rename = _deny
+    symlink = _deny
+    link = _deny
+    lock = _deny
+    unlock = _deny
+    fsync = _deny
+
+
+async def _session_handler(shell: list[str], echo_input: bool, stdin, stdout, stderr) -> None:
+    """处理一个普通的 SSH 会话：带命令就执行命令，没带命令就开交互式终端。"""
+    # 客户端带了一条命令（SSH 的 exec 请求，定时任务就是这样执行的）：执行这条命令并告诉它退出码。
+    # 没带命令，说明要的是一个交互式终端
+    command = stdout.channel.get_command()
+    if command is None:
+        return await _run_shell(shell, echo_input, stdin, stdout, stderr)
+    await _run_command(command, stdout)
+
+
+async def _run_command(command, stdout) -> None:
+    """用本机的命令行执行一条命令（Windows 上是 cmd）。"""
+    process = await asyncio.create_subprocess_shell(
+        command,
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    try:
+        # 把命令的输出送给 SSH 客户端。客户端中途断开了（比如执行超时）也没关系：
+        # 输出送不出去，等命令自己结束后再把进程收掉
+        while True:
+            data = await process.stdout.read(READ_CHUNK)
+            if not data:
+                break
             with contextlib.suppress(Exception):
-                stdout.channel.exit(process.returncode)
-        finally:
-            if process.returncode is None:
-                process.kill()
-            await process.wait()
-
-    async def _run_shell(self, stdin, stdout, stderr) -> None:
-        process = await asyncio.create_subprocess_exec(
-            *self._shell,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
-        feed = asyncio.create_task(self._feed_input(process, stdin, stdout))
-        try:
-            # 把本机命令行的输出送回 SSH 客户端。输出读完说明命令行已经退出，这条会话也该结束了
-            while True:
-                data = await process.stdout.read(READ_CHUNK)
-                if not data:
-                    break
                 stdout.write(data)
                 await stdout.drain()
-            # 输出读完说明命令行已经退出。关闭通道，客户端才会知道会话结束了
-            stdout.close()
-            await stdout.wait_closed()
-        finally:
-            feed.cancel()
-            if process.returncode is None:
-                process.kill()
-            await process.wait()
+        await process.wait()
+        # 把退出码告诉客户端。这一步会顺带关闭通道，客户端才知道命令执行完了
+        with contextlib.suppress(Exception):
+            stdout.channel.exit(process.returncode)
+    finally:
+        if process.returncode is None:
+            process.kill()
+        await process.wait()
 
-    async def _feed_input(self, process, stdin, stdout) -> None:
-        """把 SSH 客户端发来的按键，转交给本机命令行。"""
+
+async def _run_shell(shell: list[str], echo_input: bool, stdin, stdout, stderr) -> None:
+    process = await asyncio.create_subprocess_exec(
+        *shell,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    feed = asyncio.create_task(_feed_input(echo_input, process, stdin, stdout))
+    try:
+        # 把本机命令行的输出送回 SSH 客户端。输出读完说明命令行已经退出，这条会话也该结束了
         while True:
-            try:
-                data = await stdin.read(READ_CHUNK)
-            except (asyncssh.BreakReceived, asyncssh.SignalReceived, asyncssh.TerminalSizeChanged):
-                continue  # 窗口大小变化这类事件在这里用不上，忽略
+            data = await process.stdout.read(READ_CHUNK)
             if not data:
-                break  # 客户端关闭了输入
-            # 浏览器里按回车发来的是单独一个回车符，通过管道读入的命令行只认“回车 + 换行”
-            data = data.replace(b"\r\n", b"\r").replace(b"\r", b"\r\n")
-            if self._echo_input:
-                stdout.write(_echoable(data))
-                await stdout.drain()
-            process.stdin.write(data)
-            await process.stdin.drain()
+                break
+            stdout.write(data)
+            await stdout.drain()
+        # 输出读完说明命令行已经退出。关闭通道，客户端才会知道会话结束了
+        stdout.close()
+        await stdout.wait_closed()
+    finally:
+        feed.cancel()
+        if process.returncode is None:
+            process.kill()
+        await process.wait()
+
+
+async def _feed_input(echo_input: bool, process, stdin, stdout) -> None:
+    """把 SSH 客户端发来的按键，转交给本机命令行。"""
+    while True:
+        try:
+            data = await stdin.read(READ_CHUNK)
+        except (asyncssh.BreakReceived, asyncssh.SignalReceived, asyncssh.TerminalSizeChanged):
+            continue  # 窗口大小变化这类事件在这里用不上，忽略
+        if not data:
+            break  # 客户端关闭了输入
+        # 浏览器里按回车发来的是单独一个回车符，通过管道读入的命令行只认“回车 + 换行”
+        data = data.replace(b"\r\n", b"\r").replace(b"\r", b"\r\n")
+        if echo_input:
+            stdout.write(_echoable(data))
+            await stdout.drain()
+        process.stdin.write(data)
+        await process.stdin.drain()
 
 
 def _load_or_create_host_key(path: Path | None):
@@ -193,12 +225,20 @@ async def start_mock_server(
         if echo_input is None:
             echo_input = default_echo
     host_key = _load_or_create_host_key(host_key_file)
+
+    async def session_factory(stdin, stdout, stderr) -> None:
+        await _session_handler(shell, echo_input, stdin, stdout, stderr)
+
+    # 传了 session_factory 和 sftp_factory 以后，asyncssh 不再调用 session_requested()，
+    # 终端/执行命令由 session_factory 处理，日志管理用的 SFTP 由 sftp_factory 处理
     return await asyncssh.create_server(
-        lambda: MockSSHServer(username, password, shell, echo_input, public_key),
+        lambda: MockSSHServer(username, password, public_key),
         host,
         port,
         server_host_keys=[host_key],
         encoding=None,
+        session_factory=session_factory,
+        sftp_factory=ReadOnlySFTPServer,
     )
 
 

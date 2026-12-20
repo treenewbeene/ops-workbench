@@ -27,10 +27,22 @@ const routes = [
         meta: { title: '主机管理' },
       },
       {
+        path: 'monitors',
+        name: 'monitors',
+        component: () => import('../views/MonitorView.vue'),
+        meta: { title: '网络监测' },
+      },
+      {
         path: 'tasks',
         name: 'tasks',
         component: () => import('../views/TasksView.vue'),
         meta: { title: '定时任务' },
+      },
+      {
+        path: 'logfiles',
+        name: 'logfiles',
+        component: () => import('../views/LogFilesView.vue'),
+        meta: { title: '日志管理' },
       },
       {
         path: 'logs',

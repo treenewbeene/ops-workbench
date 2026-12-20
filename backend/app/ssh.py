@@ -119,6 +119,18 @@ def describe_ssh_error(exc: Exception) -> str:
     return f"连接失败：{exc}"
 
 
+def describe_sftp_error(exc: Exception) -> str:
+    """SFTP 文件操作的错误，翻译成看得懂的提示。"""
+    if isinstance(exc, asyncssh.SFTPNoSuchFile):
+        return "路径不存在，请检查路径是否写对，或没有权限查看"
+    if isinstance(exc, asyncssh.SFTPPermissionDenied):
+        return "没有权限访问这个路径"
+    if isinstance(exc, (asyncssh.SFTPFailure, asyncssh.SFTPOpUnsupported)) or isinstance(exc, asyncssh.SFTPError):
+        reason = getattr(exc, "reason", "") or str(exc)
+        return f"文件操作失败：{reason}"
+    return describe_ssh_error(exc)
+
+
 async def probe_host(host: Host, master_key: bytes) -> ProbeResult:
     """试着登录一次，看这台主机能不能连上、凭据对不对。"""
     started = time.monotonic()

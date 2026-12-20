@@ -93,9 +93,10 @@ async function remove(group) {
   align-items: center;
   gap: 10px;
   padding: 8px 0;
-  border-bottom: 1px solid #f0f2f5;
+  border-bottom: 1px solid var(--tm-border);
 }
 .group-row__name {
   flex: 1;
+  font-weight: 700;
 }
 </style>

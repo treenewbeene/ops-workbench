@@ -51,6 +51,30 @@ export const scheduleApi = {
   preview: (params) => http.get('/schedule/preview', { params }),
 }
 
+export const monitorApi = {
+  list: () => http.get('/monitors'),
+  get: (id) => http.get(`/monitors/${id}`),
+  create: (form) => http.post('/monitors', form),
+  update: (id, form) => http.put(`/monitors/${id}`, form),
+  remove: (id) => http.delete(`/monitors/${id}`),
+  // 立即检测要等 ping 返回，超时设长一点
+  check: (id) => http.post(`/monitors/${id}/check`, null, { timeout: 30000 }),
+  // hours：看最近多少小时的检测历史（1 到 168）
+  history: (id, hours) => http.get(`/monitors/${id}/checks`, { params: { hours } }),
+}
+
+export const hostLogApi = {
+  // 列出主机上某个目录里的子目录和文件
+  browse: (hostId, path) => http.get('/host-logs/browse', { params: { host_id: hostId, path } }),
+  // 读主机上某个日志文件的末尾：params 包含 path、lines、keyword、ignore_case
+  tail: (hostId, params) => http.get('/host-logs/tail', { params: { host_id: hostId, ...params } }),
+}
+
+export const appLogApi = {
+  // 读工作台自己的运行日志末尾：params 包含 lines、keyword、ignore_case
+  tail: (params) => http.get('/app-logs', { params }),
+}
+
 export const systemApi = {
   overview: () => http.get('/overview'),
 }
