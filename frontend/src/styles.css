@@ -1,0 +1,64 @@
+:root {
+  --sidebar-bg: #1f2d3d;
+  --sidebar-text: #c8d3e0;
+  --page-bg: #f5f7fa;
+  --muted: #909399;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  background: var(--page-bg);
+  color: #303133;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 每个页面的外框：窄屏留边小一点 */
+.page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px;
+}
+@media (min-width: 992px) {
+  .page {
+    padding: 24px;
+  }
+}
+
+.page__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.page__toolbar .spacer {
+  flex: 1;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.btn-icon {
+  margin-right: 4px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #c0c4cc;
+  border-radius: 4px;
+}

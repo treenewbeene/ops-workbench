@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+websockets
+sqlalchemy
+asyncssh
+# asyncssh 用它来处理带口令的私钥，不装的话这类私钥无法使用
+bcrypt
+cryptography
+pytest
+httpx2
