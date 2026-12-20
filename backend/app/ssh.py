@@ -1,6 +1,7 @@
-"""SSH 连接：测试连通性、打开交互式终端、核对主机密钥。"""
+"""SSH 连接：测试连通性、打开交互式终端、执行单条命令、核对主机密钥。"""
 
 import asyncio
+import contextlib
 import socket
 import time
 from collections.abc import Callable
@@ -188,6 +189,68 @@ class OutputDecoder:
                     pass
             # 两种编码都解不了（比如输出了二进制内容），能解多少解多少
             return buffer.decode(self.encoding, errors="replace")
+
+    def flush(self) -> str:
+        """输出全部结束后调用：把末尾剩下的半个字符也解出来（解不了就用 � 代替）。"""
+        text = self._tail.decode(self.encoding, errors="replace")
+        self._tail = b""
+        return text
+
+
+@dataclass
+class CommandResult:
+    """一条命令的执行结果。
+
+    status 是 success（退出码为 0）、failed（退出码不是 0）、error（没能执行，比如连不上）、
+    timeout（超过限定的时间还没结束）之一。没能执行完时 exit_code 为 None，原因写在 message 里。
+    """
+
+    status: str
+    output: str = ""
+    exit_code: int | None = None
+    message: str = ""
+
+
+def command_output(stdout: bytes | None, stderr: bytes | None) -> str:
+    """把命令的标准输出和标准错误拼成一段文字，编码的判断方法和终端一样。"""
+    decoder = OutputDecoder()
+    text = decoder.feed(stdout or b"") + decoder.flush()
+    if stderr:
+        text += "\n—— 标准错误输出 ——\n" + decoder.feed(stderr) + decoder.flush()
+    return text.strip()
+
+
+async def run_remote_command(
+    host: Host, command: str, master_key: bytes, timeout: float
+) -> CommandResult:
+    """在主机上执行一条命令，等它跑完，带回输出和退出码。连接方式和网页终端一样。"""
+    try:
+        conn = await asyncssh.connect(**_connect_kwargs(host, master_key))
+    except Exception as exc:
+        return CommandResult("error", message=describe_ssh_error(exc))
+    try:
+        result = await conn.run(
+            command, check=False, timeout=timeout, encoding=None, stdin=asyncssh.DEVNULL
+        )
+    except asyncssh.TimeoutError as exc:
+        # 这种超时也是内置 TimeoutError 的子类，所以要在 describe_ssh_error 之前单独处理，
+        # 否则会被说成“连接超时”
+        return CommandResult(
+            "timeout", command_output(exc.stdout, None), message=f"命令执行超过 {int(timeout)} 秒，已停止等待"
+        )
+    except Exception as exc:
+        return CommandResult("error", message=f"命令没能执行：{describe_ssh_error(exc)}")
+    finally:
+        conn.close()
+        with contextlib.suppress(Exception):
+            await conn.wait_closed()
+
+    output = command_output(result.stdout, result.stderr)
+    if result.exit_status == 0:
+        return CommandResult("success", output, exit_code=0)
+    if result.exit_status is None:
+        return CommandResult("error", output, message="命令被中止了，没有返回退出码")
+    return CommandResult("failed", output, exit_code=result.exit_status, message=f"命令以退出码 {result.exit_status} 结束")
 
 
 class TerminalSession:

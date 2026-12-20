@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useNarrow } from '../composables/useNarrow'
 import { useUserStore } from '../stores/user'
+import MissedTasksDialog from '../components/MissedTasksDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +15,7 @@ const folded = ref(false)
 const menus = [
   { path: '/', title: '工作台', icon: 'Odometer' },
   { path: '/hosts', title: '主机管理', icon: 'Monitor' },
+  { path: '/tasks', title: '定时任务', icon: 'Timer' },
   { path: '/logs', title: '操作记录', icon: 'List' },
 ]
 
@@ -115,6 +117,9 @@ async function logout() {
         <span>退出</span>
       </button>
     </nav>
+
+    <!-- 有到点时没执行的定时任务，登录后弹窗提醒 -->
+    <MissedTasksDialog />
   </div>
 </template>
 

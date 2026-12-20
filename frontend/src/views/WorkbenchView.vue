@@ -6,7 +6,7 @@ import { systemApi } from '../api'
 import { describeDetail, formatTime } from '../utils/format'
 
 const loading = ref(true)
-const overview = ref({ host_count: 0, group_count: 0, hosts: [], logs: [] })
+const overview = ref({ host_count: 0, group_count: 0, task_count: 0, task_attention: [], hosts: [], logs: [] })
 
 onMounted(async () => {
   try {
@@ -21,21 +21,43 @@ onMounted(async () => {
 
 <template>
   <div v-loading="loading" class="page">
-    <!-- 数字卡片：手机上每行两个，宽屏上每行三个 -->
+    <!-- 有定时任务上次没执行成功，或有“未执行”还没确认：放在最上面提醒 -->
+    <el-alert v-if="overview.task_attention.length" type="warning" :closable="false" show-icon class="attention">
+      <template #title>
+        <span>这几个定时任务需要留意：</span>
+        <template v-for="(task, index) in overview.task_attention" :key="task.id">
+          <span v-if="index > 0">、</span>
+          <router-link :to="{ name: 'tasks' }" class="attention__link">{{ task.name }}</router-link>
+        </template>
+      </template>
+    </el-alert>
+
+    <!-- 数字卡片：手机上每行两个，宽屏上每行四个 -->
     <el-row :gutter="12" class="stats">
-      <el-col :xs="12" :sm="8">
+      <el-col :xs="12" :sm="6">
         <el-card shadow="never" class="stats__card">
           <div class="stats__label">主机</div>
           <div class="stats__value">{{ overview.host_count }}</div>
         </el-card>
       </el-col>
-      <el-col :xs="12" :sm="8">
+      <el-col :xs="12" :sm="6">
         <el-card shadow="never" class="stats__card">
           <div class="stats__label">分组</div>
           <div class="stats__value">{{ overview.group_count }}</div>
         </el-card>
       </el-col>
-      <el-col :xs="24" :sm="8">
+      <el-col :xs="12" :sm="6">
+        <el-card shadow="never" class="stats__card stats__card--link" @click="$router.push({ name: 'tasks' })">
+          <div class="stats__label">定时任务</div>
+          <div class="stats__value">
+            {{ overview.task_count }}
+            <span v-if="overview.task_attention.length" class="stats__note">
+              {{ overview.task_attention.length }} 个要留意
+            </span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :sm="6">
         <el-card shadow="never" class="stats__card stats__card--action">
           <div class="stats__label">接入一台服务器</div>
           <el-button type="primary" @click="$router.push({ name: 'hosts' })">去添加主机</el-button>
@@ -97,11 +119,31 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.attention {
+  margin-bottom: 12px;
+}
+.attention__link {
+  color: var(--el-color-primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+.attention__link:hover {
+  text-decoration: underline;
+}
 .stats {
   margin-bottom: 12px;
 }
 .stats__card {
   margin-bottom: 12px;
+}
+.stats__card--link {
+  cursor: pointer;
+}
+.stats__note {
+  margin-left: 6px;
+  color: var(--el-color-warning);
+  font-size: 13px;
+  font-weight: 400;
 }
 .stats__label {
   color: var(--muted);

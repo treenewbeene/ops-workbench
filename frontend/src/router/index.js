@@ -27,6 +27,12 @@ const routes = [
         meta: { title: '主机管理' },
       },
       {
+        path: 'tasks',
+        name: 'tasks',
+        component: () => import('../views/TasksView.vue'),
+        meta: { title: '定时任务' },
+      },
+      {
         path: 'logs',
         name: 'logs',
         component: () => import('../views/LogsView.vue'),

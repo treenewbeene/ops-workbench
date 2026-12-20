@@ -2,6 +2,7 @@
 // @element-plus/icons-vue 里一共有两百多个，全注册的话会让打包出来的文件大很多。
 import {
   ArrowLeft,
+  Clock,
   Connection,
   Cpu,
   Delete,
@@ -15,14 +16,19 @@ import {
   Monitor,
   Odometer,
   Plus,
+  Refresh,
   Search,
   SwitchButton,
+  Timer,
   User,
+  VideoPlay,
+  Warning,
 } from '@element-plus/icons-vue'
 
 // 键是页面里写的标签名，例如 <Monitor />
 export const icons = {
   ArrowLeft,
+  Clock,
   Connection,
   Cpu,
   Delete,
@@ -36,7 +42,11 @@ export const icons = {
   Monitor,
   Odometer,
   Plus,
+  Refresh,
   Search,
   SwitchButton,
+  Timer,
   User,
+  VideoPlay,
+  Warning,
 }

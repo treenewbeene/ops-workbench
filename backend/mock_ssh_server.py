@@ -1,7 +1,8 @@
-"""模拟 SSH 服务器：用来在本机测试网页终端。
+"""模拟 SSH 服务器：用来在本机测试网页终端和定时任务。
 
 它不依赖任何外部服务器：连上来以后进入的是这台电脑自己的命令行
 （Windows 上是 PowerShell，Linux/macOS 上是 bash）。
+通过它执行单条命令（定时任务）时，用的是本机默认的命令行，Windows 上是 cmd。
 
 手动启动（在 backend 目录下）：
 
@@ -15,6 +16,7 @@
 
 import argparse
 import asyncio
+import contextlib
 import hmac
 import os
 import sys
@@ -84,7 +86,42 @@ class MockSSHServer(asyncssh.SSHServer):
 
     # 返回一个处理函数，asyncssh 会自己把它包装成会话
     def session_requested(self):
-        return self._run_shell
+        return self._session
+
+    async def _session(self, stdin, stdout, stderr) -> None:
+        # 客户端带了一条命令（SSH 的 exec 请求，定时任务就是这样执行的）：执行这条命令并告诉它退出码。
+        # 没带命令，说明要的是一个交互式终端
+        command = stdout.channel.get_command()
+        if command is None:
+            return await self._run_shell(stdin, stdout, stderr)
+        await self._run_command(command, stdout)
+
+    async def _run_command(self, command, stdout) -> None:
+        """用本机的命令行执行一条命令（Windows 上是 cmd）。"""
+        process = await asyncio.create_subprocess_shell(
+            command,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            # 把命令的输出送给 SSH 客户端。客户端中途断开了（比如执行超时）也没关系：
+            # 输出送不出去，等命令自己结束后再把进程收掉
+            while True:
+                data = await process.stdout.read(READ_CHUNK)
+                if not data:
+                    break
+                with contextlib.suppress(Exception):
+                    stdout.write(data)
+                    await stdout.drain()
+            await process.wait()
+            # 把退出码告诉客户端。这一步会顺带关闭通道，客户端才知道命令执行完了
+            with contextlib.suppress(Exception):
+                stdout.channel.exit(process.returncode)
+        finally:
+            if process.returncode is None:
+                process.kill()
+            await process.wait()
 
     async def _run_shell(self, stdin, stdout, stderr) -> None:
         process = await asyncio.create_subprocess_exec(

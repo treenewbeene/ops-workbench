@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { errorMessage } from '../api/http'
 import { groupApi, hostApi } from '../api'
 import { useNarrow } from '../composables/useNarrow'
@@ -75,19 +75,12 @@ async function testHost(host) {
   }
 }
 
+// 气泡确认框（el-popconfirm）确认之后调用
 async function removeHost(host) {
   try {
-    await ElMessageBox.confirm(
-      `确定删除主机“${host.name}”吗？只是从工作台里移除，不会影响服务器本身。`,
-      '删除主机',
-      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
-    )
-  } catch {
-    return
-  }
-  try {
-    await hostApi.remove(host.id)
-    ElMessage.success('主机已删除')
+    const { data } = await hostApi.remove(host.id)
+    // 后端会说明这台主机上的定时任务有没有被停用
+    ElMessage.success(data.message)
     await load()
   } catch (error) {
     ElMessage.error(errorMessage(error))
@@ -152,7 +145,7 @@ onMounted(load)
             <el-button link :loading="testing[row.id]" @click.stop="testHost(row)">测试</el-button>
             <el-button link @click.stop="openEdit(row)">编辑</el-button>
             <el-popconfirm
-              title="确定删除这台主机吗？"
+              title="确定删除这台主机吗？它上面的定时任务会被停用。"
               confirm-button-text="删除"
               cancel-button-text="取消"
               @confirm="removeHost(row)"
@@ -169,7 +162,7 @@ onMounted(load)
             <el-button link aria-label="测试连接" :loading="testing[row.id]" @click.stop="testHost(row)"><el-icon v-if="!testing[row.id]"><Connection /></el-icon></el-button>
             <el-button link aria-label="编辑" @click.stop="openEdit(row)"><el-icon><Edit /></el-icon></el-button>
             <el-popconfirm
-              title="确定删除这台主机吗？"
+              title="确定删除这台主机吗？它上面的定时任务会被停用。"
               confirm-button-text="删除"
               cancel-button-text="取消"
               @confirm="removeHost(row)"

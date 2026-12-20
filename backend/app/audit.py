@@ -22,6 +22,10 @@ ACTION_LABELS = {
     "group.create": "新增分组",
     "group.update": "修改分组",
     "group.delete": "删除分组",
+    "task.create": "新增定时任务",
+    "task.update": "修改定时任务",
+    "task.delete": "删除定时任务",
+    "task.run": "手动执行任务",
 }
 
 

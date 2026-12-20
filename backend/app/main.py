@@ -16,11 +16,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.types import Scope
 
-from . import database
+from . import database, scheduler
 from .bootstrap import DEFAULT_PASSWORD, DEFAULT_USERNAME, ensure_default_admin
 from .config import get_settings
 from .deps import origin_is_allowed
-from .routers import auth, hosts, logs, system, terminals
+from .routers import auth, hosts, logs, system, tasks, terminals
 from .security import LoginThrottle, load_or_create_master_key
 
 logger = logging.getLogger("ops_workbench")
@@ -57,14 +57,17 @@ async def lifespan(app: FastAPI):
                 DEFAULT_USERNAME,
                 DEFAULT_PASSWORD,
             )
+    # 定时任务的后台调度。测试或排错时用 OPS_DISABLE_SCHEDULER 关掉
+    app.state.scheduler_task = await scheduler.start(app) if settings.scheduler_enabled else None
     yield
+    await scheduler.stop(app.state.scheduler_task)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="运维工作台",
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
@@ -93,6 +96,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(hosts.router)
     app.include_router(hosts.groups_router)
+    app.include_router(tasks.router)
     app.include_router(terminals.router)
     app.include_router(logs.router)
     app.include_router(system.router)

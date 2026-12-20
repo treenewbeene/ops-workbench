@@ -4,36 +4,16 @@ import time
 
 import asyncssh
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
 
-from app import config, database
-from app.main import create_app
+from app import database
 from app.models import Host, HostKey, OperationLog
 from mock_ssh_server import MockServerThread
 
 INITIAL_PASSWORD = "admin123"
 NEW_PASSWORD = "new-password-1"
-
-
-@pytest.fixture(scope="module")
-def ssh_server():
-    server = MockServerThread().start_and_wait()
-    yield server
-    server.stop()
-
-
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    """每个测试一套全新的数据目录：干净的数据库、新的密钥、默认账号。"""
-    monkeypatch.setenv("OPS_DATA_DIR", str(tmp_path / "data"))
-    config.reset_settings()
-    database.reset_engine()
-    with TestClient(create_app()) as test_client:
-        yield test_client
-    database.engine.dispose()
 
 
 # ---------- 辅助函数 ----------

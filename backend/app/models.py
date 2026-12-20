@@ -7,6 +7,7 @@ from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+from .schedule import Schedule, describe
 
 
 def utcnow() -> datetime:
@@ -117,3 +118,93 @@ class HostKey(Base):
     public_key: Mapped[str] = mapped_column(Text)
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ScheduledTask(Base):
+    """定时任务：到点在一台远程主机（或运行工作台的这台电脑）上执行一条命令。"""
+
+    __tablename__ = "scheduled_tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    # 在哪里执行：host（远程主机）或 local（运行工作台的这台电脑）
+    target: Mapped[str] = mapped_column(String(16), default="host")
+    # 主机被删除后，任务保留下来但会被停用，等用户重新选一台主机
+    host_id: Mapped[int | None] = mapped_column(
+        ForeignKey("hosts.id", ondelete="SET NULL"), nullable=True
+    )
+    command: Mapped[str] = mapped_column(Text)
+    # 周期类型：interval（每隔 N 分钟）、daily（每天固定时间）、weekly（每周固定时间）、cron（Cron 表达式）
+    schedule_kind: Mapped[str] = mapped_column(String(16), default="interval")
+    interval_minutes: Mapped[int | None] = mapped_column(nullable=True)
+    # 每天或每周的“几点几分”，格式 HH:MM，按本机时区
+    at_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    # 每周的星期几，1 到 7 表示周一到周日
+    weekday: Mapped[int | None] = mapped_column(nullable=True)
+    cron: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    timeout_seconds: Mapped[int] = mapped_column(default=60)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    # 停用后为空
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # 最近一次执行的结果：success / failed / error / timeout
+    last_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    last_message: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    host: Mapped[Host | None] = relationship(lazy="joined")
+
+    @property
+    def host_name(self) -> str | None:
+        return self.host.name if self.host else None
+
+    @property
+    def host_address(self) -> str | None:
+        return self.host.address if self.host else None
+
+    @property
+    def schedule_text(self) -> str:
+        return describe(Schedule.of(self))
+
+
+class TaskRun(Base):
+    """定时任务的一次执行。"""
+
+    __tablename__ = "task_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # 任务被删除时，它的执行记录也跟着删
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("scheduled_tasks.id", ondelete="CASCADE"), index=True
+    )
+    # 怎么触发的：schedule（到点自动执行）或 manual（手动点了执行）
+    trigger: Mapped[str] = mapped_column(String(16))
+    # running（执行中）、success、failed（退出码不是 0）、error（没能执行）、timeout、missed（到点时工作台没在运行）
+    status: Mapped[str] = mapped_column(String(16), default="running", index=True)
+    # 定时执行时原定的时间。错过时指错过的那个时间
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # 错过的执行没有开始时间
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, default=utcnow, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(nullable=True)
+    exit_code: Mapped[int | None] = mapped_column(nullable=True)
+    output: Mapped[str] = mapped_column(Text, default="")
+    # 没执行成功的原因，比如连不上主机、执行超时
+    message: Mapped[str] = mapped_column(String(255), default="")
+    # “未执行”的记录，用户点过“知道了”或补跑之后记为已确认，不再弹窗提醒
+    acknowledged: Mapped[bool] = mapped_column(default=False)
+
+    @property
+    def has_output(self) -> bool:
+        return bool(self.output)
+
+
+class AppState(Base):
+    """零碎的全局状态，一行一个键值。目前只用来记调度器的上次检测时间。"""
+
+    __tablename__ = "app_state"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

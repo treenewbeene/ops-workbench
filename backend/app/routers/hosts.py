@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..audit import record_log
 from ..deps import active_user, client_ip, get_db, get_master_key
-from ..models import Host, HostGroup, User
+from ..models import Host, HostGroup, ScheduledTask, User
 from ..schemas import (
     GroupCreate,
     GroupOut,
@@ -184,18 +184,25 @@ def delete_host(
     user: User = Depends(active_user),
 ) -> Message:
     host = _get_host(db, host_id)
+    # 这台主机上的定时任务要停掉，不然之后每次都执行失败。任务本身留着，可以改成在别的主机上执行
+    tasks = db.scalars(select(ScheduledTask).where(ScheduledTask.host_id == host.id)).all()
+    for task in tasks:
+        task.enabled = False
+        task.next_run_at = None
     record_log(
         db,
         user=user,
         action="host.delete",
         target_type="host",
         target_id=host.id,
-        detail={"name": host.name, "address": host.address},
+        detail={"name": host.name, "address": host.address, "tasks_disabled": len(tasks)},
         ip=client_ip(request),
     )
     db.delete(host)
     db.commit()
-    return Message(message="主机已删除")
+    if not tasks:
+        return Message(message="主机已删除")
+    return Message(message=f"主机已删除，它上面的 {len(tasks)} 个定时任务已停用")
 
 
 @router.post("/hosts/{host_id}/test", response_model=HostTestResult)

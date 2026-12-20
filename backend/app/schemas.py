@@ -12,7 +12,16 @@ from .models import OperationLog
 class OutModel(BaseModel):
     """响应模型的基类：时间统一按 UTC 输出，并带上时区标记。"""
 
-    @field_serializer("created_at", "updated_at", check_fields=False)
+    @field_serializer(
+        "created_at",
+        "updated_at",
+        "next_run_at",
+        "last_run_at",
+        "scheduled_for",
+        "started_at",
+        "finished_at",
+        check_fields=False,
+    )
     def _as_utc(self, value: datetime | None) -> datetime | None:
         return value.replace(tzinfo=timezone.utc) if value else value
 
@@ -142,5 +151,123 @@ class LogPage(BaseModel):
 class Overview(OutModel):
     host_count: int
     group_count: int
+    task_count: int
+    # 上次执行失败、出错、超时，或者有没确认的“未执行”的任务
+    task_attention: list["TaskOut"]
     hosts: list[HostOut]
     logs: list[LogOut]
+
+
+class TaskCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    # 在哪里执行：host（远程主机）或 local（运行工作台的这台电脑）
+    target: str = Field(default="host", pattern="^(host|local)$")
+    host_id: int | None = None
+    command: str = Field(min_length=1, max_length=20000)
+    # 周期类型：interval（每隔 N 分钟）、daily（每天固定时间）、weekly（每周固定时间）、cron（Cron 表达式）
+    schedule_kind: str = Field(default="interval", pattern="^(interval|daily|weekly|cron)$")
+    interval_minutes: int | None = Field(default=None, ge=1, le=1440)
+    # 几点几分，格式 HH:MM，按本机时区
+    at_time: str | None = Field(default=None, max_length=5)
+    # 每周的星期几，1 到 7 表示周一到周日
+    weekday: int | None = Field(default=None, ge=1, le=7)
+    cron: str | None = Field(default=None, max_length=64)
+    timeout_seconds: int = Field(default=60, ge=1, le=3600)
+    enabled: bool = True
+
+
+class TaskUpdate(BaseModel):
+    """修改任务。没写的项保持原样。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    target: str | None = Field(default=None, pattern="^(host|local)$")
+    host_id: int | None = None
+    command: str | None = Field(default=None, min_length=1, max_length=20000)
+    schedule_kind: str | None = Field(default=None, pattern="^(interval|daily|weekly|cron)$")
+    interval_minutes: int | None = Field(default=None, ge=1, le=1440)
+    at_time: str | None = Field(default=None, max_length=5)
+    weekday: int | None = Field(default=None, ge=1, le=7)
+    cron: str | None = Field(default=None, max_length=64)
+    timeout_seconds: int | None = Field(default=None, ge=1, le=3600)
+    enabled: bool | None = None
+
+
+class TaskOut(OutModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    target: str
+    host_id: int | None
+    host_name: str | None
+    host_address: str | None
+    command: str
+    schedule_kind: str
+    interval_minutes: int | None
+    at_time: str | None
+    weekday: int | None
+    cron: str | None
+    # 周期的中文说明，比如“每天 03:30”
+    schedule_text: str
+    timeout_seconds: int
+    enabled: bool
+    # 停用后为空
+    next_run_at: datetime | None
+    last_run_at: datetime | None
+    last_status: str | None
+    last_message: str
+    # 还没被用户确认的“未执行”记录数
+    missed_count: int = 0
+    # 现在是不是正在执行
+    running: bool = False
+    created_at: datetime
+    updated_at: datetime
+
+
+class TaskRunBrief(OutModel):
+    """一次执行的概况，不带命令输出（列表里用，免得一次传回太多内容）。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    task_id: int
+    # schedule（到点自动执行）或 manual（手动点击执行）
+    trigger: str
+    # running、success、failed、error、timeout、missed
+    status: str
+    # 定时执行时原定的时间。错过时指错过的那个时间
+    scheduled_for: datetime | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    duration_ms: int | None
+    exit_code: int | None
+    message: str
+    acknowledged: bool
+    has_output: bool = False
+
+
+class TaskRunOut(TaskRunBrief):
+    output: str
+
+
+class MissedRunOut(TaskRunBrief):
+    """一条等用户确认的“未执行”记录，给启动后的弹窗用。"""
+
+    task_name: str
+    target: str
+    host_name: str | None = None
+
+
+class RunPage(BaseModel):
+    items: list[TaskRunBrief]
+    total: int
+    page: int
+    page_size: int
+
+
+class MissedAckRequest(BaseModel):
+    # 不传或者传空，表示全部标记为已看
+    run_ids: list[int] | None = None
+
+
+Overview.model_rebuild()

@@ -27,6 +27,10 @@ const ACTION_OPTIONS = [
   { value: 'group.create', label: '新增分组' },
   { value: 'group.update', label: '修改分组' },
   { value: 'group.delete', label: '删除分组' },
+  { value: 'task.create', label: '新增定时任务' },
+  { value: 'task.update', label: '修改定时任务' },
+  { value: 'task.delete', label: '删除定时任务' },
+  { value: 'task.run', label: '手动执行任务' },
 ]
 
 async function load() {

@@ -6,6 +6,7 @@
   OPS_COOKIE_SECURE     设为 1 时，登录 Cookie 只通过 HTTPS 发送（部署到公网时用）
   OPS_ALLOWED_ORIGINS   允许跨域访问的来源，多个用逗号分隔
   OPS_SECRET_KEY        加密主机凭据的主密钥（base64）；不设则自动生成并保存到数据目录
+  OPS_DISABLE_SCHEDULER 设为 1 时不启动定时任务的后台调度（测试、排错时用）
 """
 
 import os
@@ -29,6 +30,7 @@ class Settings:
     allowed_origins: tuple[str, ...] = ()
     login_max_failures: int = 5
     login_lock_minutes: int = 5
+    scheduler_enabled: bool = True
 
     @property
     def database_path(self) -> Path:
@@ -54,6 +56,7 @@ def build_settings() -> Settings:
         static_dir=BACKEND_DIR.parent / "frontend" / "dist",
         cookie_secure=_truthy(env.get("OPS_COOKIE_SECURE")),
         allowed_origins=origins,
+        scheduler_enabled=not _truthy(env.get("OPS_DISABLE_SCHEDULER")),
     )
 
 
