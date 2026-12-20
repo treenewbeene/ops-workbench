@@ -103,6 +103,18 @@ npm run build
 
 后端的接口说明在 <http://127.0.0.1:8000/api/docs>，可以在页面上直接试每个接口。
 
+## 把改动推到 Gitee
+
+代码放在 Gitee 上：<https://gitee.com/User-GJH/ops-workbench>（私有仓库）。改了代码想存上去，在项目根目录执行：
+
+```bat
+git add -A
+git commit -m "写清楚这次改了什么"
+git push
+```
+
+`.gitignore` 已经排除了 `backend\data\`、依赖目录和打包结果，所以数据库、密钥不会被推上去。
+
 ## 运行测试
 
 ```bat
@@ -150,7 +162,16 @@ cd backend
 
 ## 在新电脑上安装
 
-需要 Python 3.11 以上、Node.js 22 以上（Node 装长期支持版即可）。
+需要 Python 3.11 以上、Node.js 22 以上（Node 装长期支持版即可）。还要装 Git。
+
+先把仓库克隆下来（私有仓库，会要求登录 Gitee）：
+
+```bat
+git clone https://gitee.com/User-GJH/ops-workbench.git
+cd ops-workbench
+```
+
+再安装依赖、打包前端：
 
 ```bat
 cd backend
@@ -163,6 +184,8 @@ npm run build
 ```
 
 然后按「怎么运行」启动。
+
+克隆下来的仓库里没有 `backend\data\`。想沿用原来添加的主机和账号，就把旧电脑的 `backend\data` 整个文件夹拷过来；不拷的话就是全新的状态，用 admin / admin123 重新开始。
 
 ## 常见问题
 
